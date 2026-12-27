@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Error — DeepGuard{% endblock %}
+{% block page_title %}Unexpected Error{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:640px; margin:40px auto;">
+  <div class="card-body" style="text-align:center; padding:var(--space-6);">
+    <h2 style="font-size:22px; font-weight:800; color:var(--danger); margin-bottom:var(--space-3);">
+      Something went wrong
+    </h2>
+    <p style="font-size:14px; color:var(--text-muted); margin-bottom:var(--space-4);">
+      DeepGuard encountered an unexpected server error while processing your request. Please try again.
+    </p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+      <a href="{{ url_for('analyze') }}" class="btn btn-primary">New Analysis</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

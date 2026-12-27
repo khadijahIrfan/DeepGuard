@@ -26,23 +26,16 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3);">
 
         <!-- Search & Filter Controls -->
-        <div style="display:flex; gap:var(--space-3); flex:1; max-width:600px;">
+        <div style="display:flex; gap:var(--space-3); flex:1; max-width:680px;">
           <input type="text" id="historySearch" class="input-control" placeholder="Search by claim text or date..." style="flex:1;">
           
-          <select id="verdictFilter" class="input-control" style="width:160px;">
+          <select id="verdictFilter" class="input-control" style="width:170px;">
             <option value="ALL">All Verdicts</option>
             <option value="FAKE">Fake Only</option>
             <option value="REAL">Real Only</option>
             <option value="UNCERTAIN">Uncertain Only</option>
             <option value="SAVED">Saved Only</option>
           </select>
-        </div>
-
-        <div>
-          <a href="{{ url_for('analyze') }}" class="btn btn-primary">
-            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span>+ New Analysis</span>
-          </a>
         </div>
 
       </div>
@@ -62,6 +55,7 @@
             <tr>
               <th>Date & Time</th>
               <th>Input Type</th>
+              <th style="width:78px; text-align:center;">Image</th>
               <th>Content Sample</th>
               <th>Verdict</th>
               <th>Confidence</th>
@@ -78,12 +72,23 @@
                 </td>
 
                 <td>
-                  <span class="chip {% if item.input_type == 'Multimodal' %}chip-info{% else %}chip-muted{% endif %}">
+                  <span class="chip {% if item.input_type in ['Multimodal', 'Grounded Infographic'] %}chip-info{% else %}chip-muted{% endif %}">
                     {{ item.input_type }}
                   </span>
                 </td>
 
-                <td style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;">
+                <td style="text-align:center; vertical-align:middle;">
+                  {% if image_map and image_map.get(item.id) %}
+                    {% set img_src = url_for('static', filename=image_map[item.id]) %}
+                    <button type="button" onclick="openHistoryImageModal('{{ img_src }}')" title="Preview submitted image" style="background:none; border:1px solid var(--border); padding:0; border-radius:6px; overflow:hidden; cursor:pointer; display:inline-flex; width:56px; height:40px;">
+                      <img src="{{ img_src }}" alt="Input thumbnail" style="width:100%; height:100%; object-fit:cover;">
+                    </button>
+                  {% else %}
+                    <span style="color:var(--text-muted); font-size:12px;">—</span>
+                  {% endif %}
+                </td>
+
+                <td style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;">
                   {{ item.input_text | default('Image Upload', true) }}
                 </td>
 
@@ -130,7 +135,7 @@
 
             <!-- Dynamic empty row when search has no matches or DB has 0 items -->
             <tr id="historyEmptyRow" style="{% if predictions and predictions|length > 0 %}display:none;{% endif %}">
-              <td colspan="7" style="padding:0;">
+              <td colspan="8" style="padding:0;">
                 <div class="empty-state">
                   <div class="empty-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -146,6 +151,19 @@
     </div>
   </div>
 
+</div>
+
+<!-- Image Preview Modal -->
+<div class="modal-overlay" id="historyImageModal" onclick="if (event.target === this) closeHistoryImageModal();">
+  <div class="modal" style="max-width:760px;">
+    <div class="modal-header">
+      <h3 class="modal-title">Submitted Image</h3>
+      <button type="button" onclick="closeHistoryImageModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">✕</button>
+    </div>
+    <div class="modal-body" style="text-align:center;">
+      <img id="historyImageModalImg" src="" alt="Submitted media preview" style="max-width:100%; max-height:70vh; border-radius:8px; border:1px solid var(--border); object-fit:contain;">
+    </div>
+  </div>
 </div>
 
 <!-- Delete Confirmation Modal -->
@@ -168,6 +186,18 @@
 </div>
 
 <script>
+function openHistoryImageModal(src) {
+  const modal = document.getElementById('historyImageModal');
+  const img = document.getElementById('historyImageModalImg');
+  if (img) img.src = src;
+  if (modal) modal.classList.add('active');
+}
+function closeHistoryImageModal() {
+  const modal = document.getElementById('historyImageModal');
+  const img = document.getElementById('historyImageModalImg');
+  if (modal) modal.classList.remove('active');
+  if (img) img.src = '';
+}
 function toggleBookmark(btn, analysisId) {
   const isSaved = btn.classList.contains('active');
   fetch('/api/reports/' + analysisId + '/save', {

@@ -8,36 +8,38 @@
 
   <!-- Welcome Header Banner with Interactive Truth-Shield Phrases (Modern styling) -->
   <div class="card page-hero-banner" style="margin-bottom: var(--space-4);">
-    <div class="card-body" style="padding: var(--space-4) var(--space-5); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-4);">
-      <div style="flex: 1; min-width: 300px;">
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-          <h2 style="font-size:22px; font-weight:800; color:var(--text); margin:0;" id="dashboardGreeting">
-            Welcome back, {{ session.get('user_name', 'Analyst') }}
-          </h2>
-          <span class="chip chip-info" style="font-size:11px; font-weight:700;">Active Shield</span>
-        </div>
-        
+    <div class="card-body" style="padding: var(--space-4) var(--space-5); display:flex; flex-direction:column; gap:10px;">
+      <!-- Row 1: Greeting + Badge -->
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h2 style="font-size:22px; font-weight:800; color:var(--text); margin:0;" id="dashboardGreeting">
+          Welcome back, {{ session.get('user_name', 'Analyst') }}
+        </h2>
+        <span class="chip chip-info" style="font-size:11px; font-weight:700;">Active Shield</span>
+      </div>
+
+      <!-- Row 2: Tip Card + Action Buttons (vertically aligned on the same row) -->
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap;">
         <!-- Interactive Truth-Shield Phrase Box -->
-        <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; max-width: 820px;">
-          <div style="font-size: 14px; font-weight:700; color:var(--primary);" id="phraseEmoji">ADVICE</div>
+        <div style="flex: 1; min-width: 280px; display: flex; align-items: center; gap: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-height: 46px;">
+          <div style="font-size: 11px; font-weight:800; letter-spacing:0.6px; color:var(--primary); white-space:nowrap;" id="phraseEmoji">TIP</div>
           <div style="flex: 1; font-size: 13.5px; color: var(--text); line-height: 1.45; font-weight: 500;" id="dashboardInteractivePhrase">
             <em>"Before you forward, pause for 10 seconds: Disinformation is engineered to provoke panic, anger, and urgency."</em>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="shufflePhraseBtn" title="Get another truth tip" style="font-size: 11px; padding: 4px 10px; border-radius: 14px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="shufflePhraseBtn" title="Get another truth tip" style="font-size: 11px; padding: 5px 11px; border-radius: 14px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">
             <span>Shuffle Tip</span>
           </button>
         </div>
-      </div>
 
-      <div style="display: flex; gap: 10px; align-items: center; flex-shrink: 0; white-space: nowrap;">
-        <a href="{{ url_for('quiz') }}" class="btn btn-secondary btn-md" style="font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-          <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-          <span>Daily Quiz</span>
-        </a>
-        <a href="{{ url_for('analyze') }}" class="btn btn-primary btn-md" style="font-weight: 700; box-shadow: 0 4px 14px rgba(0, 229, 255, 0.25); display: inline-flex; align-items: center; gap: 6px;">
-          <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <span>+ Verify Claim</span>
-        </a>
+        <div style="display: flex; gap: 10px; align-items: center; flex-shrink: 0; white-space: nowrap;">
+          <a href="{{ url_for('quiz') }}" class="btn btn-secondary btn-md" style="font-weight: 600; display: inline-flex; align-items: center; gap: 6px; min-height: 46px;">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <span>Daily Quiz</span>
+          </a>
+          <a href="{{ url_for('analyze') }}" class="btn btn-primary btn-md" style="font-weight: 700; box-shadow: 0 4px 14px rgba(0, 229, 255, 0.25); display: inline-flex; align-items: center; gap: 6px; min-height: 46px;">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>+ Verify Claim</span>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -125,7 +127,12 @@
               </td>
 
               <td style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px;">
-                {{ item.input_text | default('Image Upload', true) }}
+                <div style="display:flex; align-items:center; gap:8px;">
+                  {% if image_map and image_map.get(item.id) %}
+                  <img src="{{ url_for('static', filename=image_map[item.id]) }}" alt="Submitted media" style="width:40px; height:30px; object-fit:cover; border-radius:5px; border:1px solid var(--border); flex-shrink:0;">
+                  {% endif %}
+                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ item.input_text | default('Image Upload', true) }}</span>
+                </div>
               </td>
 
               <td>
@@ -176,8 +183,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let timeGreeting = 'Good morning';
     if (hr >= 12 && hr < 17) timeGreeting = 'Good afternoon';
     else if (hr >= 17) timeGreeting = 'Good evening';
-    const userName = "{{ session.get('user_name', 'Analyst') }}";
-    greetingEl.innerHTML = `${timeGreeting}, ${userName}`;
+    const userName = {{ session.get('user_name', 'Analyst') | tojson }};
+    greetingEl.textContent = `${timeGreeting}, ${userName}`;
   }
 
   // Interactive rotating phrases
@@ -187,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { emoji: 'VERIFY', text: '"A sensational claim with no authoritative source is merely a rumor designed for viral propagation."' },
     { emoji: 'CONTEXT', text: '"Disinformation relies on confirmation bias. Always ask: Who benefits if I react emotionally and share this?"' },
     { emoji: 'CROSS-MODAL', text: '"Cross-Modal Check: Does this photo genuinely portray what the headline states, or does the context contradict it?"' },
-    { emoji: 'FUSION', text: '"DeepGuard runs 7 independent neural pipelines simultaneously to calibrate authenticity probability."' },
+    { emoji: 'FUSION', text: '"DeepGuard runs 8 integrated AI verification modules simultaneously to calibrate authenticity probability."' },
     { emoji: 'SOURCE', text: '"Check the domain: Fake news portals often use deceptive typosquatting like .co.co or .news-today.net."' }
   ];
 

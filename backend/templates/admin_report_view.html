@@ -71,6 +71,16 @@
       <span class="chip chip-info">{{ prediction.input_type }} Input</span>
     </div>
     <div class="card-body">
+      {% if uploaded_image_url %}
+      <div style="margin-bottom:var(--space-3);">
+        <label class="form-label" style="color:var(--text-muted);">Submitted Image:</label>
+        <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center;">
+          <a href="{{ url_for('static', filename=uploaded_image_url) }}" target="_blank" rel="noopener">
+            <img src="{{ url_for('static', filename=uploaded_image_url) }}" alt="Submitted image" style="max-width:100%; max-height:360px; border-radius:8px; object-fit:contain;">
+          </a>
+        </div>
+      </div>
+      {% endif %}
       {% if prediction.input_text and prediction.input_text != 'Image Upload' %}
       <label class="form-label" style="color:var(--text-muted);">Submitted Text:</label>
       <blockquote style="padding:14px 18px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-size:14.5px;color:var(--text);line-height:1.6;margin:0;">
@@ -82,7 +92,7 @@
     </div>
   </div>
 
-  <!-- 7 Module Cards -->
+  <!-- 8 Module Cards -->
   <h3 style="font-size:18px;font-weight:700;margin-bottom:var(--space-4);">Detailed Module Analysis Breakdown</h3>
   <div class="grid-7-modules">
 

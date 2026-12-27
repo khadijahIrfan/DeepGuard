@@ -115,11 +115,12 @@ def clean_ocr_lines(raw_lines):
             continue
 
         # Require at least 3 words for a line to contribute
-        # Exception: Recognized short news labels like "BREAKING NEWS", "ALERT", "UPDATE"
+        # Exception: Recognized short news labels or wire-agency attribution bylines
         words = text.split()
         if len(words) < 3:
             VALID_NEWS_TAGS = {"BREAKING", "BREAKING NEWS", "ALERT", "NEWS ALERT", "UPDATE", "EXCLUSIVE", "DEVELOPING", "JUST IN", "SPECIAL REPORT"}
-            if text.upper() not in VALID_NEWS_TAGS:
+            is_agency_byline = bool(re.match(r'^[-~–—\s]*(Reuters|AFP|AP|Dawn|BBC|CNN|Associated Press|Getty Images)\b', text, re.IGNORECASE))
+            if text.upper() not in VALID_NEWS_TAGS and not is_agency_byline:
                 continue
 
         cleaned.append(text)
@@ -158,8 +159,31 @@ def extract_grounded_text(image_path):
     try:
         with Image.open(image_path) as im:
             im_w, im_h = im.size
+            # Downscale large images to max 800px for ~2x faster EasyOCR CPU inference
+            # while preserving headline readability; boxes are scaled back below.
+            MAX_OCR_DIM = 800
+            if max(im_w, im_h) > MAX_OCR_DIM:
+                import numpy as np
+                scale = MAX_OCR_DIM / float(max(im_w, im_h))
+                ocr_img = im.convert("RGB").resize(
+                    (int(im_w * scale), int(im_h * scale)),
+                    Image.LANCZOS
+                )
+                ocr_input = np.array(ocr_img)
+                canvas_size = MAX_OCR_DIM
+            else:
+                scale = 1.0
+                ocr_input = image_path
+                canvas_size = max(im_w, im_h, 640)
 
-        results = reader.readtext(image_path, detail=1)
+        results = reader.readtext(ocr_input, detail=1, canvas_size=canvas_size)
+        if scale != 1.0:
+            inv = 1.0 / scale
+            rescaled = []
+            for r in results:
+                scaled_box = [[int(pt[0] * inv), int(pt[1] * inv)] for pt in r[0]]
+                rescaled.append((scaled_box, r[1], r[2] if len(r) > 2 else 0.5))
+            results = rescaled
         
         # If tall mobile screenshot, exclude status bar (<8% height) and home bar (>90% height)
         filtered_results = []
@@ -188,7 +212,7 @@ def extract_grounded_text(image_path):
         proc_lines = []
         for idx, l in enumerate(cleaned_lines):
             l_str = l.strip()
-            l_str = re.sub(r'^[~–—]\s*(?=[A-Z])', '- ', l_str)
+            l_str = re.sub(r'^[~–—]+\s*(?=[A-Z])', '-', l_str)
             l_str = re.sub(r'[\s~–—]+(?=Reuters|AFP|AP|Dawn|BBC|CNN)', ' -', l_str)
             if l_str.endswith(';') and idx < len(cleaned_lines) - 1:
                 l_str = l_str[:-1] + ','

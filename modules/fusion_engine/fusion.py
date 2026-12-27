@@ -111,44 +111,33 @@ class FusionEngine:
         mismatch  = active_scores.get("context_mismatch_score", 0.0)
 
         critical_signals = []
-        # Any specialized module indicating deception (>50% probability) triggers elevation
-        if text_prob >= 50.0:
+        # Any specialized module predicting FAKE triggers elevation so the final verdict
+        # never contradicts a flagged module (e.g., fake text paired with a real photo).
+        # Prefer the text module's own classification flag (text_is_fake) when supplied
+        # so OCR/grounded thresholds (53%) stay synchronized with the UI card.
+        text_is_fake = module_results.get("text_is_fake")
+        if text_is_fake is None:
+            text_threshold = 53.0 if mode == "grounded" else 50.0
+            text_is_fake = text_prob >= text_threshold
+        if text_is_fake and "text_score" in active_scores:
             critical_signals.append(text_prob)
-        # Image model is a critical signal ONLY when:
-        #   (a) C2PA cryptographically proved AI-generation, OR
-        #   (b) Not in grounded mode (standard / text-with-image multimodal)
-        # In grounded mode without C2PA, the ConvNeXt visual model can false-positive on
-        # genuine news photographs (sports jerseys, protest crowds, smog, low-light scenes).
-        image_is_critical = image_is_c2pa or (mode != "grounded")
-        if img_prob >= 50.0 and image_is_critical:
+
+        # Image model is a critical signal whenever it flags manipulation/synthesis (>= 50%),
+        # including strong ConvNeXt detections in grounded mode (real news cards score 0-9%)
+        # and provenance-verified AI generations in all standard/image modes.
+        if img_prob >= 50.0:
             critical_signals.append(img_prob)
         if mismatch >= 50.0:
             critical_signals.append(mismatch)
 
         if critical_signals:
             max_signal = max(critical_signals)
-
-            # Grounded & Multimodal counter-evidence calibration:
-            # If ONLY the text module shows a borderline score (50.0 <= text_prob < 75.0)
-            # due to short headline length, while the image is clearly authentic (< 25.0),
-            # context is semantically aligned (< 45.0), and no viral manipulation patterns exist (< 20.0):
-            # The authentic image and contextual alignment prevent false alarms on genuine news cards.
-            image_clearly_real = img_prob < 25.0 and "image_score" in active_scores
-            no_mismatch = mismatch < 45.0 and "context_mismatch_score" in active_scores
-            viral_prob = active_scores.get("viral_score", 0.0)
-            no_viral_manipulation = viral_prob < 20.0
-            borderline_text_only = (len(critical_signals) == 1 and text_prob < 75.0 and "text_score" in active_scores)
-
-            if borderline_text_only and image_clearly_real and no_mismatch and no_viral_manipulation:
-                # Keep the balanced weighted score (the weighted blend already accounts for all signals)
-                pass
-            else:
-                # Confirmed deception: C2PA-verified AI image, cross-modal contradiction,
-                # or high-confidence fake text (>= 65%). Elevate to reflect the verified deception.
-                elevated_score = (final_score * 0.30) + (max_signal * 0.70)
-                final_score = max(final_score, elevated_score)
-                if max_signal >= 50.0 and final_score < 50.0:
-                    final_score = max_signal
+            # If any critical module flagged FAKE, elevate the overall verdict so
+            # authentic media from another modality cannot mask the detected deception.
+            elevated_score = (final_score * 0.30) + (max_signal * 0.70)
+            final_score = max(final_score, elevated_score)
+            if max_signal >= 50.0 and final_score < 50.0:
+                final_score = max_signal
 
         final_score = round(final_score, 2)
 

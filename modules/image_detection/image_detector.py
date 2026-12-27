@@ -333,10 +333,12 @@ class ImageDetector:
         except Exception as meta_err:
             logger.debug(f"Metadata extraction skipped: {meta_err}")
 
-        # Integrated C2PA Cryptographic Provenance Verification
+        # Integrated C2PA Cryptographic Provenance Verification (background fallback; not shown in UI)
+        # Skipped in grounded infographic mode so real news cards formatted with AI tools
+        # are evaluated purely by the trained ConvNeXt visual forensics ensemble.
         c2pa_result = {}
         c2pa_evidence_valid = False
-        if analyze_c2pa is not None:
+        if not is_grounded and analyze_c2pa is not None:
             try:
                 c2pa_result = analyze_c2pa(str(img_path))
                 c2pa_evidence_valid = (
@@ -350,8 +352,6 @@ class ImageDetector:
                 c2pa_result = {"error": str(c2pa_err)}
 
         # For standalone image analyses (such as Gemini generated fake images), C2PA cryptographically verifies AI generation:
-        # For grounded news infographics where users test authentic news cards that were formatted/exported via AI tools,
-        # visual neural forensics (ConvNeXt) evaluates the photographic authenticity of the scene.
         if c2pa_evidence_valid and not is_grounded:
             logger.info(f"C2PA Cryptographic Provenance verified AI-generation for {img_path.name}")
             return {

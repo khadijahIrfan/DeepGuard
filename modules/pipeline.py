@@ -99,24 +99,32 @@ class DeepGuardPipeline:
             text_res = analyze_text_fake(text, is_ocr=_text_came_from_ocr)
             module_outputs["text_analysis"] = text_res
             fusion_inputs["text_score"] = text_res.get("fake_probability", 50.0)
+            fusion_inputs["text_is_fake"] = text_res.get("is_fake", False)
 
         # 2. Image Detection Module (Dual-Pass Authenticity Check)
         # Evaluates the primary photographic region and full image context.
+        # Honor the caller's explicit is_grounded flag so auto-OCR in Image Only /
+        # Multimodal modes does NOT silently disable background provenance checks.
         if has_image:
-            is_grounded_mode = is_grounded or ("grounded_text_ocr" in module_outputs)
-            image_res = predict_image_authenticity(eval_image_path, is_grounded=is_grounded_mode)
+            is_explicit_grounded = bool(is_grounded)
+            image_res = predict_image_authenticity(eval_image_path, is_grounded=is_explicit_grounded)
             if eval_image_path != image_path:
-                full_image_res = predict_image_authenticity(image_path, is_grounded=is_grounded_mode)
+                full_image_res = predict_image_authenticity(image_path, is_grounded=is_explicit_grounded)
                 full_score = full_image_res.get("manipulation_score", 50.0)
                 roi_score  = image_res.get("manipulation_score", 50.0)
                 full_engine = full_image_res.get("engine", "")
 
-                # C2PA-verified AI generation on the full image: definitive fake signal — keep it.
+                # Provenance-verified AI generation on the full image: definitive fake signal.
                 if full_engine == "c2pa_verified":
                     image_res = full_image_res
 
-                # Full image is authentic (< 50% fake): the ROI high score is a crop artefact.
-                # Always trust the full-image authenticity reading for news card photographs.
+                # Strong manipulation detected inside the isolated photo ROI (free of text banners):
+                # keep the ROI reading instead of letting a clean banner mask a fake photo.
+                elif roi_score >= 60.0 and full_score < 50.0:
+                    pass
+
+                # Full image is authentic (< 50% fake) and ROI is not strongly flagged:
+                # trust the full-image authenticity reading to avoid crop-boundary noise.
                 elif full_score < 50.0:
                     image_res = full_image_res
 

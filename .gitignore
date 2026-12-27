@@ -14,6 +14,8 @@ __pycache__/
 # Temporary Uploads & Staging
 backend/temp_uploads/*
 !backend/temp_uploads/.gitkeep
+backend/static/uploads/history/*
+!backend/static/uploads/history/.gitkeep
 *.log
 
 # Local Database Files

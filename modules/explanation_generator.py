@@ -72,9 +72,22 @@ class ExplanationGenerator:
 
         # Summary sentence for normal people
         if is_fake:
+            flagged_modules = []
+            if text_mod and text_mod.get("is_fake"):
+                flagged_modules.append("Text Analysis")
+            if image_mod and image_mod.get("is_fake"):
+                flagged_modules.append("Image Detection")
+            if mismatch_mod and mismatch_mod.get("is_mismatch"):
+                flagged_modules.append("Context Mismatch")
+            if len(flagged_modules) == 1:
+                reason_tail = f"Deceptive signal detected by {flagged_modules[0]}."
+            elif len(flagged_modules) > 1:
+                reason_tail = f"Multiple specialized AI modules ({', '.join(flagged_modules)}) detected deceptive tactics."
+            else:
+                reason_tail = "Specialized AI modules detected deceptive tactics."
             summary_sentence = (
                 f"DeepGuard flagged this post as **FAKE** with **{confidence}% confidence** ({risk_level} Risk). "
-                f"Multiple specialized AI modules detected deceptive tactics."
+                f"{reason_tail}"
             )
         else:
             summary_sentence = (

@@ -83,7 +83,7 @@
   </div>
 
   <!-- 2. Single Input Warning Banner -->
-  {% if prediction.input_type != 'Multimodal' %}
+  {% if prediction.input_type not in ['Multimodal', 'Grounded Infographic'] %}
   <div class="alert alert-warning" style="margin-bottom:var(--space-4);">
     <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
     <div>
@@ -99,6 +99,16 @@
       <span class="chip chip-info">{{ prediction.input_type }} Input</span>
     </div>
     <div class="card-body">
+      {% if uploaded_image_url %}
+      <div style="margin-bottom:var(--space-3);">
+        <label class="form-label" style="color:var(--text-muted);">Submitted Image:</label>
+        <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center;">
+          <a href="{{ url_for('static', filename=uploaded_image_url) }}" target="_blank" rel="noopener" title="Open full image">
+            <img src="{{ url_for('static', filename=uploaded_image_url) }}" alt="Submitted image" style="max-width:100%; max-height:360px; border-radius:8px; object-fit:contain;">
+          </a>
+        </div>
+      </div>
+      {% endif %}
       {% if prediction.input_text and prediction.input_text != 'Image Upload' %}
       <div style="margin-bottom:var(--space-3);">
         <label class="form-label" style="color:var(--text-muted);">Submitted Text:</label>

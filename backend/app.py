@@ -519,6 +519,60 @@ def reset_password(token):
 # Dashboard & History Routes (Task 4)
 # =====================================
 
+HISTORY_UPLOAD_REL = os.path.join("uploads", "history")
+HISTORY_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "uploads", "history")
+os.makedirs(HISTORY_UPLOAD_DIR, exist_ok=True)
+
+
+def _save_history_image(src_path):
+    """Save a compact persistent copy of an uploaded image for History & Report preview."""
+    if not src_path or not os.path.isfile(src_path):
+        return None
+    try:
+        from PIL import Image
+        out_name = f"{uuid.uuid4().hex}.jpg"
+        out_path = os.path.join(HISTORY_UPLOAD_DIR, out_name)
+        with Image.open(src_path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((1200, 1200), Image.LANCZOS)
+            im.save(out_path, format="JPEG", quality=82, optimize=True)
+        return f"uploads/history/{out_name}"
+    except Exception as e:
+        print("History image persistence skipped:", e)
+        return None
+
+
+def _extract_uploaded_image_url(xai_summary):
+    """Safely extract stored image URL relative to /static if the file exists on disk."""
+    if not xai_summary:
+        return None
+    try:
+        data = json.loads(xai_summary) if isinstance(xai_summary, str) else xai_summary
+        rel_url = data.get("image_url") if isinstance(data, dict) else None
+        if not rel_url or not isinstance(rel_url, str):
+            return None
+        # Security: ensure path stays inside static/uploads/history/
+        norm = rel_url.replace("\\", "/").lstrip("/")
+        if not norm.startswith("uploads/history/") or ".." in norm:
+            return None
+        full_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", *norm.split("/"))
+        return norm if os.path.isfile(full_path) else None
+    except Exception:
+        return None
+
+
+def _delete_history_image(xai_summary):
+    """Remove stored preview image when a prediction record is deleted."""
+    rel_url = _extract_uploaded_image_url(xai_summary)
+    if rel_url:
+        full_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", *rel_url.split("/"))
+        try:
+            if os.path.isfile(full_path):
+                os.remove(full_path)
+        except Exception:
+            pass
+
+
 @app.route("/")
 @app.route("/dashboard")
 @login_required
@@ -529,8 +583,9 @@ def dashboard():
     total_count = len(user_preds)
     fake_count = sum(1 for p in user_preds if "FAKE" in p.prediction.upper())
     real_count = sum(1 for p in user_preds if "REAL" in p.prediction.upper())
-    limited_count = sum(1 for p in user_preds if p.input_type != "Multimodal")
+    limited_count = sum(1 for p in user_preds if p.input_type not in ("Multimodal", "Grounded Infographic"))
     recent_predictions = user_preds[:5]
+    image_map = {p.id: url for p in recent_predictions if (url := _extract_uploaded_image_url(p.xai_summary))}
 
     return render_template(
         "dashboard.html",
@@ -538,7 +593,8 @@ def dashboard():
         fake_count=fake_count,
         real_count=real_count,
         limited_count=limited_count,
-        recent_predictions=recent_predictions
+        recent_predictions=recent_predictions,
+        image_map=image_map
     )
 
 
@@ -549,7 +605,8 @@ def history():
     user_preds = Prediction.query.filter_by(user_id=user_id).order_by(Prediction.created_at.desc()).all()
     saved_records = SavedReport.query.filter_by(user_id=user_id).all()
     saved_dict = {sr.analysis_id: (sr.tag or "To verify later") for sr in saved_records}
-    return render_template("history.html", predictions=user_preds, saved_dict=saved_dict)
+    image_map = {p.id: url for p in user_preds if (url := _extract_uploaded_image_url(p.xai_summary))}
+    return render_template("history.html", predictions=user_preds, saved_dict=saved_dict, image_map=image_map)
 
 
 @app.route("/help")
@@ -887,6 +944,7 @@ def feedback():
 def delete_history(id):
     pred = Prediction.query.filter_by(id=id, user_id=session["user_id"]).first()
     if pred:
+        _delete_history_image(pred.xai_summary)
         db.session.delete(pred)
         db.session.commit()
         flash("Prediction record deleted successfully.", "success")
@@ -1057,13 +1115,17 @@ def predict():
     else:
         input_type = "Text"
 
+    # Persist compact preview image for History & Report pages (before temp cleanup)
+    saved_image_url = _save_history_image(temp_image_path) if temp_image_path else None
+
     # Pack comprehensive XAI summary JSON (safely serialized against numpy int/float)
     xai_payload = sanitize_for_json({
         "important_words": important_words,
         "human_explanation": human_explanation,
         "pipeline": pipeline_res,
         "metadata": metadata,
-        "viral_patterns": viral_patterns
+        "viral_patterns": viral_patterns,
+        "image_url": saved_image_url
     })
     xai_data = json.dumps(xai_payload)
 
@@ -1143,6 +1205,8 @@ def view_report(id):
     ).order_by(AssistantMessage.created_at.asc()).all()
     assistant_count = len(assistant_messages)
 
+    uploaded_image_url = _extract_uploaded_image_url(prediction.xai_summary)
+
     return render_template(
         "result.html",
         prediction=prediction,
@@ -1154,7 +1218,8 @@ def view_report(id):
         is_saved=is_saved,
         saved_tag=saved_tag,
         assistant_messages=assistant_messages,
-        assistant_count=assistant_count
+        assistant_count=assistant_count,
+        uploaded_image_url=uploaded_image_url
     )
 
 
@@ -1852,13 +1917,16 @@ def admin_view_report(report_id):
         try:
             summary = json.loads(prediction.xai_summary) if isinstance(prediction.xai_summary, str) else prediction.xai_summary
             if isinstance(summary, dict):
-                pipeline_result = summary.get("pipeline_result")
-                metadata_info = summary.get("metadata_info")
+                pipeline_result = summary.get("pipeline") or summary.get("pipeline_result")
+                raw_meta = summary.get("metadata") or summary.get("metadata_info")
+                metadata_info = normalize_metadata(raw_meta) if raw_meta else None
                 viral_patterns = summary.get("viral_patterns")
                 human_exp = summary.get("human_explanation")
-                xai_words = summary.get("xai_words", [])
+                xai_words = summary.get("important_words") or summary.get("xai_words") or []
         except Exception:
             pass
+
+    uploaded_image_url = _extract_uploaded_image_url(prediction.xai_summary)
 
     return render_template(
         "admin_report_view.html",
@@ -1869,6 +1937,7 @@ def admin_view_report(report_id):
         viral_patterns=viral_patterns,
         human_exp=human_exp,
         xai_words=xai_words,
+        uploaded_image_url=uploaded_image_url,
     )
 
 
